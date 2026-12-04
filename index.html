@@ -1,0 +1,540 @@
+<!DOCTYPE html>
+<html lang="sr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Finansije">
+<meta name="theme-color" content="#f4f5f7">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<title>Finansije</title>
+<style>
+  :root{
+    --bg:#f4f5f7; --card:#fff; --text:#1c1d21; --muted:#6b6f7b; --line:#e6e7eb;
+    --plus:#1a8f4c; --plus-bg:#e7f6ed; --minus:#cc3b3b; --minus-bg:#fbeaea;
+    --ig:#5b3fc4; --ig-bg:#efebfc; --ap:#0b7489; --ap-bg:#e3f4f7;
+    --cash:#a86a00; --cash-bg:#fff3dc;
+    --r:16px;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;background:var(--bg);color:var(--text);
+    font:16px/1.35 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif}
+  body{padding-bottom:calc(24px + env(safe-area-inset-bottom))}
+  header{position:sticky;top:0;z-index:5;background:rgba(244,245,247,.92);backdrop-filter:blur(12px);
+    -webkit-backdrop-filter:blur(12px);padding:calc(10px + env(safe-area-inset-top)) 16px 10px;
+    display:flex;align-items:center;gap:8px;min-height:56px;border-bottom:1px solid transparent}
+  header.scrolled{border-bottom-color:var(--line)}
+  .back{border:0;background:none;color:var(--ig);font-size:17px;padding:6px 8px 6px 0;display:flex;align-items:center;gap:2px;cursor:pointer}
+  .back svg{width:22px;height:22px}
+  header h1{font-size:17px;margin:0;flex:1;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  header h1.big{font-size:28px;font-weight:700}
+  main{padding:4px 16px 16px;max-width:560px;margin:0 auto}
+  .crumb{color:var(--muted);font-size:13px;margin:0 0 12px;text-transform:uppercase;letter-spacing:.04em}
+
+  .tiles{display:grid;gap:12px}
+  .tiles.two{grid-template-columns:1fr 1fr}
+  .tile{display:flex;flex-direction:column;justify-content:flex-end;gap:4px;min-height:96px;padding:16px;border-radius:var(--r);
+    background:var(--card);border:1px solid var(--line);text-decoration:none;color:var(--text);font-size:18px;font-weight:600;cursor:pointer;
+    transition:transform .08s}
+  .tile:active{transform:scale(.97)}
+  .tile small{font-size:13px;font-weight:500;color:var(--muted)}
+  .tile.hero{min-height:150px;font-size:24px}
+  .tile.ig{background:var(--ig);color:#fff;border:0}
+  .tile.ap{background:var(--ap);color:#fff;border:0}
+  .tile.ig small,.tile.ap small{color:rgba(255,255,255,.8)}
+  .tile.plus{background:var(--plus-bg);border-color:#cde9d8;color:var(--plus)}
+  .tile.minus{background:var(--minus-bg);border-color:#f1d2d2;color:var(--minus)}
+  .tile .star{display:inline-block;font-size:11px;font-weight:600;color:var(--cash);background:var(--cash-bg);border-radius:6px;padding:2px 6px;align-self:flex-start}
+  .list{display:flex;flex-direction:column;background:var(--card);border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+  .row{display:flex;align-items:center;gap:12px;padding:15px 16px;border-top:1px solid var(--line);text-decoration:none;color:var(--text);font-size:17px}
+  .row:first-child{border-top:0}
+  .row:active{background:#f0f1f4}
+  .row .name{flex:1}
+  .row .sum{color:var(--muted);font-size:15px;font-variant-numeric:tabular-nums}
+  .row .chev{color:#b5b8c1}
+  .badge{font-size:11px;font-weight:600;color:var(--cash);background:var(--cash-bg);border-radius:6px;padding:2px 6px}
+
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px;margin-bottom:12px}
+  .card h2{font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin:0 0 10px;font-weight:600}
+  .total{font-size:34px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+  .pos{color:var(--plus)} .neg{color:var(--minus)}
+  .sub{color:var(--muted);font-size:14px;margin-top:4px}
+  .links{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:12px}
+  .links a{display:block;text-align:center;padding:12px 6px;border-radius:12px;background:var(--card);border:1px solid var(--line);
+    text-decoration:none;color:var(--text);font-size:14px;font-weight:600}
+
+  /* entry */
+  .amount-wrap{display:flex;align-items:baseline;gap:8px;border-bottom:2px solid var(--line);padding:6px 0 8px}
+  .amount-wrap:focus-within{border-bottom-color:currentColor}
+  .amount{flex:1;min-width:0;border:0;outline:0;background:none;font-family:inherit;font-weight:700;font-size:40px;line-height:1.1;color:inherit;font-variant-numeric:tabular-nums;padding:0}
+  .amount::placeholder{color:#c9ccd3}
+  .cur{font-size:20px;color:var(--muted);font-weight:600}
+  .note{width:100%;margin-top:14px;border:1px solid var(--line);border-radius:12px;padding:12px;font:inherit;background:#fafbfc}
+  .toggle{display:flex;align-items:center;justify-content:space-between;margin-top:14px;padding:12px 14px;border-radius:12px;background:var(--cash-bg);color:var(--cash);font-weight:600}
+  .switch{position:relative;width:52px;height:32px;flex:none}
+  .switch input{opacity:0;width:0;height:0;position:absolute}
+  .switch span{position:absolute;inset:0;background:#d8d9de;border-radius:20px;transition:.2s}
+  .switch span:before{content:"";position:absolute;width:28px;height:28px;left:2px;top:2px;background:#fff;border-radius:50%;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:.2s}
+  .switch input:checked+span{background:var(--cash)}
+  .switch input:checked+span:before{transform:translateX(20px)}
+  .btn{display:block;width:100%;margin-top:16px;padding:16px;border:0;border-radius:14px;font-family:inherit;font-weight:600;font-size:17px;color:#fff;cursor:pointer}
+  .btn:active{opacity:.85}
+  .btn.plus{background:var(--plus)} .btn.minus{background:var(--minus)}
+  .btn.ghost{background:var(--card);color:var(--text);border:1px solid var(--line)}
+  .when{color:var(--muted);font-size:13px;margin-top:10px}
+
+  /* entries */
+  .entries{background:var(--card);border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+  .entry{display:flex;gap:10px;align-items:center;padding:12px 14px;border-top:1px solid var(--line)}
+  .entry:first-child{border-top:0}
+  .entry .info{flex:1;min-width:0}
+  .entry .t{font-size:15px;font-weight:600;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+  .entry .d{font-size:13px;color:var(--muted)}
+  .entry .n{font-size:13px;color:var(--text);opacity:.8;margin-top:2px;word-break:break-word}
+  .entry .a{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .del{border:0;background:none;color:#b5b8c1;font-size:22px;line-height:1;padding:4px 2px 4px 6px;cursor:pointer}
+  .day{font-size:13px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin:16px 4px 6px}
+  .empty{color:var(--muted);text-align:center;padding:24px 8px;font-size:15px}
+
+  /* tables */
+  table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+  th,td{padding:9px 4px;text-align:right;font-size:14px;border-top:1px solid var(--line);white-space:nowrap}
+  th{font-size:12px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.03em;border-top:0}
+  th:first-child,td:first-child{text-align:left;padding-left:0}
+  td:last-child,th:last-child{padding-right:0}
+  tr.sum td{font-weight:700;border-top:2px solid var(--text)}
+  .final{background:var(--text);color:#fff;border:0}
+  .final h2{color:rgba(255,255,255,.65)}
+  .final .total{font-size:40px}
+  .final .pos{color:#5fe39a} .final .neg{color:#ff8a8a}
+  .cashcard{background:var(--cash-bg);border-color:#f2dfb7}
+  .cashcard h2{color:var(--cash)}
+  .cashcard td,.cashcard th{border-color:#f0dcb0}
+  .cashcard tr.sum td{border-top-color:var(--cash);color:var(--cash)}
+  select{width:100%;font:inherit;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--card);margin-bottom:12px;color:var(--text);
+    -webkit-appearance:none;appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%236b6f7b' stroke-width='2' fill='none'/%3E%3C/svg%3E");
+    background-repeat:no-repeat;background-position:right 14px center}
+  .seg{display:flex;background:#e7e8ec;border-radius:10px;padding:3px;margin-bottom:12px}
+  .seg button{flex:1;border:0;background:none;padding:8px;border-radius:8px;font-family:inherit;font-weight:600;font-size:14px;color:var(--muted);cursor:pointer}
+  .seg button.on{background:var(--card);color:var(--text);box-shadow:0 1px 3px rgba(0,0,0,.1)}
+  details summary{cursor:pointer;font-weight:600;font-size:15px;padding:4px 0;list-style:none}
+  details summary::-webkit-details-marker{display:none}
+  details summary:after{content:" ›";color:var(--muted)}
+  details[open] summary:after{content:" ˅"}
+  .muted{color:var(--muted);font-size:14px}
+  .toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translate(-50%,30px);opacity:0;background:#1c1d21;color:#fff;
+    padding:12px 18px;border-radius:14px;font-size:15px;transition:.25s;pointer-events:none;z-index:20;max-width:90vw;text-align:center}
+  .toast.show{opacity:1;transform:translate(-50%,0)}
+  .warn{background:var(--cash-bg);color:var(--cash);border-radius:12px;padding:10px 14px;font-size:14px;margin-bottom:12px;display:block;text-decoration:none}
+</style>
+</head>
+<body>
+<header id="hdr"></header>
+<main id="app"></main>
+<div class="toast" id="toast"></div>
+
+<script>
+/* ---------- Kategorije ---------- */
+// [id, naziv, gotovinska opcija (1 = da)]
+const BIZ = {
+  igraonica: {
+    label: 'Igraonica', cls: 'ig',
+    prihod: [['rodjendani','Rođendani'],['pazar','Pazar'],['iznajmljivanje','Iznajmljivanje'],['servis','Servis']],
+    rashod: [['zakup','Zakup'],['komunalije','Komunalije'],['porez','Porez'],['radnici','Radnici'],
+             ['pice','Piće',1],['amortizacija','Amortizacija',1],['hemija','Hemija',1],['igrice_soni','Igrice Soni',1],
+             ['reklama','Reklama'],['gotovinski','Gotovinski',1]]
+  },
+  apartmani: {
+    label: 'Apartmani', cls: 'ap',
+    prihod: null, // odmah unos iznosa
+    rashod: [['provizija','Provizija'],['komunalije','Komunalije'],['zakup','Zakup'],['hemija','Hemija'],
+             ['amortizacija','Amortizacija'],['ciscenje','Čišćenje']]
+  }
+};
+const TYPE = { prihod: 'Prihod', rashod: 'Rashod' };
+
+function catInfo(biz, type, cat) {
+  const list = BIZ[biz][type];
+  if (!list || !cat) return null;
+  const c = list.find(x => x[0] === cat);
+  return c ? { id: c[0], label: c[1], cash: !!c[2] } : null;
+}
+function entryLabel(e) {
+  const c = catInfo(e.biz, e.type, e.cat);
+  return BIZ[e.biz].label + ' · ' + (c ? c.label : TYPE[e.type]);
+}
+
+/* ---------- Podaci ---------- */
+const KEY = 'finansije.v1';
+const META = 'finansije.meta';
+let entries = [];
+try { entries = JSON.parse(localStorage.getItem(KEY)) || []; } catch { entries = []; }
+let meta = {};
+try { meta = JSON.parse(localStorage.getItem(META)) || {}; } catch { meta = {}; }
+function persist() {
+  localStorage.setItem(KEY, JSON.stringify(entries));
+}
+function saveMeta() { localStorage.setItem(META, JSON.stringify(meta)); }
+if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+
+function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
+
+/* ---------- Format ---------- */
+const nf = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 2 }); // 1.234,5
+function money(n) { return nf.format(Math.round(n * 100) / 100) + ' din'; }
+function num(n) { return nf.format(Math.round(n * 100) / 100); }
+function snum(n) { return (n > 0 ? '+' : n < 0 ? '−' : '') + num(Math.abs(n)); }
+function signed(n) { return (n > 0 ? '+' : n < 0 ? '−' : '') + money(Math.abs(n)); }
+function pad(n) { return String(n).padStart(2, '0'); }
+function fDate(d) { d = new Date(d); return pad(d.getDate()) + '.' + pad(d.getMonth() + 1) + '.' + d.getFullYear() + '.'; }
+function fTime(d) { d = new Date(d); return pad(d.getHours()) + ':' + pad(d.getMinutes()); }
+function fFull(d) { return fDate(d) + ' u ' + fTime(d); }
+const MONTHS = ['januar','februar','mart','april','maj','jun','jul','avgust','septembar','oktobar','novembar','decembar'];
+function esc(s) { return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+function parseAmount(s) {
+  s = String(s).trim().replace(/\s/g, '');
+  if (!s) return NaN;
+  if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.');
+  else if (/^\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, '');
+  if (!/^\d+(\.\d+)?$/.test(s)) return NaN;
+  return parseFloat(s);
+}
+
+/* ---------- Period ---------- */
+let period = 'all';
+function inPeriod(e, p) {
+  if (p === 'all') return true;
+  const d = new Date(e.ts);
+  if (p.startsWith('Y:')) return d.getFullYear() === +p.slice(2);
+  if (p.startsWith('M:')) { const [y, m] = p.slice(2).split('-'); return d.getFullYear() === +y && d.getMonth() + 1 === +m; }
+  return true;
+}
+function periodOptions() {
+  const now = new Date();
+  const months = new Set([now.getFullYear() + '-' + pad(now.getMonth() + 1)]);
+  const years = new Set([now.getFullYear()]);
+  entries.forEach(e => { const d = new Date(e.ts); months.add(d.getFullYear() + '-' + pad(d.getMonth() + 1)); years.add(d.getFullYear()); });
+  let o = `<option value="all">Sve vreme</option>`;
+  [...years].sort((a, b) => b - a).forEach(y => o += `<option value="Y:${y}">Cela ${y}. godina</option>`);
+  [...months].sort().reverse().forEach(m => { const [y, mm] = m.split('-'); o += `<option value="M:${m}">${MONTHS[+mm - 1]} ${y}.</option>`; });
+  return o.replace(`value="${period}"`, `value="${period}" selected`);
+}
+function periodName(p) {
+  if (p === 'all') return 'sve vreme';
+  if (p.startsWith('Y:')) return p.slice(2) + '. godina';
+  const [y, m] = p.slice(2).split('-'); return MONTHS[+m - 1] + ' ' + y + '.';
+}
+
+/* ---------- Obracun ---------- */
+function totals(list) {
+  const t = { igraonica: { p: 0, r: 0 }, apartmani: { p: 0, r: 0 }, cash: 0, cashBy: {} };
+  for (const e of list) {
+    const b = t[e.biz]; if (!b) continue;
+    if (e.type === 'prihod') b.p += e.amount; else b.r += e.amount;
+    if (e.cash) {
+      t.cash += e.amount;
+      const k = entryLabel(e);
+      t.cashBy[k] = (t.cashBy[k] || 0) + e.amount;
+    }
+  }
+  t.p = t.igraonica.p + t.apartmani.p;
+  t.r = t.igraonica.r + t.apartmani.r;
+  t.diff = t.p - t.r;
+  return t;
+}
+function sumWhere(fn) { return entries.filter(fn).reduce((s, e) => s + e.amount, 0); }
+
+/* ---------- UI pomocnici ---------- */
+const $app = document.getElementById('app');
+const $hdr = document.getElementById('hdr');
+const chev = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>';
+function header(title, backTo, big) {
+  $hdr.innerHTML = (backTo != null ? `<button class="back" onclick="go('${backTo}')">${chev}Nazad</button>` : '') +
+    `<h1 class="${big ? 'big' : ''}">${esc(title)}</h1>`;
+}
+function go(path) { location.hash = '#/' + path; }
+let toastT;
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 2200);
+}
+function signCls(n) { return n > 0 ? 'pos' : n < 0 ? 'neg' : ''; }
+
+function entryRow(e, showLabel) {
+  const plus = e.type === 'prihod';
+  return `<div class="entry">
+    <div class="info">
+      <div class="t">${showLabel ? esc(entryLabel(e)) : fTime(e.ts)}${e.cash ? ' <span class="badge">gotovinski</span>' : ''}</div>
+      <div class="d">${showLabel ? fTime(e.ts) : fDate(e.ts)}</div>
+      ${e.note ? `<div class="n">${esc(e.note)}</div>` : ''}
+    </div>
+    <div class="a ${plus ? 'pos' : 'neg'}">${plus ? '+' : '−'}${money(e.amount)}</div>
+    <button class="del" aria-label="Obriši" onclick="delEntry('${e.id}')">×</button>
+  </div>`;
+}
+function delEntry(id) {
+  const e = entries.find(x => x.id === id); if (!e) return;
+  if (!confirm(`Obrisati unos?\n\n${entryLabel(e)}\n${money(e.amount)} — ${fFull(e.ts)}`)) return;
+  entries = entries.filter(x => x.id !== id); persist(); render(); toast('Unos obrisan');
+}
+
+/* ---------- Ekrani ---------- */
+function viewHome() {
+  header('Finansije', null, true);
+  const all = totals(entries);
+  const now = new Date();
+  const mKey = 'M:' + now.getFullYear() + '-' + pad(now.getMonth() + 1);
+  const month = totals(entries.filter(e => inPeriod(e, mKey)));
+  const lastB = meta.lastBackup ? new Date(meta.lastBackup) : null;
+  const needBackup = entries.length > 0 && (!lastB || (Date.now() - lastB) > 14 * 864e5);
+  $app.innerHTML = `
+    ${needBackup ? `<a class="warn" href="#/backup">⚠︎ ${lastB ? 'Poslednja rezervna kopija: ' + fDate(lastB) : 'Još niste napravili rezervnu kopiju'} — napravite je ovde.</a>` : ''}
+    <div class="tiles two">
+      <a class="tile hero ig" href="#/igraonica"><small>Prihod / rashod</small>Igraonica</a>
+      <a class="tile hero ap" href="#/apartmani"><small>Prihod / rashod</small>Apartmani</a>
+    </div>
+    <div class="card" style="margin-top:12px">
+      <h2>Konačna razlika (sve)</h2>
+      <div class="total ${signCls(all.diff)}">${signed(all.diff)}</div>
+      <div class="sub">Ovaj mesec: <b class="${signCls(month.diff)}">${signed(month.diff)}</b></div>
+    </div>
+    <div class="links">
+      <a href="#/pregled">Pregled</a>
+      <a href="#/istorija">Istorija</a>
+      <a href="#/backup">Kopija</a>
+    </div>`;
+}
+
+function viewBiz(biz) {
+  const B = BIZ[biz];
+  header(B.label, '');
+  const p = sumWhere(e => e.biz === biz && e.type === 'prihod');
+  const r = sumWhere(e => e.biz === biz && e.type === 'rashod');
+  $app.innerHTML = `
+    <div class="tiles two">
+      <a class="tile hero plus" href="#/${biz}/prihod"><small>${money(p)}</small>Prihod</a>
+      <a class="tile hero minus" href="#/${biz}/rashod"><small>${money(r)}</small>Rashod</a>
+    </div>
+    <div class="card" style="margin-top:12px">
+      <h2>Razlika — ${B.label}</h2>
+      <div class="total ${signCls(p - r)}">${signed(p - r)}</div>
+    </div>`;
+}
+
+function viewCats(biz, type) {
+  const B = BIZ[biz];
+  header(TYPE[type], biz);
+  const rows = B[type].map(([id, label, cash]) => {
+    const s = sumWhere(e => e.biz === biz && e.type === type && e.cat === id);
+    return `<a class="row" href="#/${biz}/${type}/${id}">
+      <span class="name">${label}${cash ? ' <span class="badge">gotovinski</span>' : ''}</span>
+      <span class="sum">${money(s)}</span><span class="chev">›</span></a>`;
+  }).join('');
+  $app.innerHTML = `<p class="crumb">${B.label} · ${TYPE[type]}</p><div class="list">${rows}</div>
+    ${type === 'rashod' && biz === 'igraonica' ? '<p class="muted" style="margin:10px 4px">Kod stavki označenih sa „gotovinski” možete pri unosu izabrati da li je plaćeno gotovinski.</p>' : ''}`;
+}
+
+function viewEntry(biz, type, cat) {
+  const B = BIZ[biz];
+  const c = catInfo(biz, type, cat);
+  const title = c ? c.label : TYPE[type];
+  const back = B[type] ? `${biz}/${type}` : biz;
+  header(title, back);
+  const plus = type === 'prihod';
+  const mine = entries.filter(e => e.biz === biz && e.type === type && (e.cat || null) === (cat || null))
+                      .sort((a, b) => b.ts.localeCompare(a.ts));
+  const total = mine.reduce((s, e) => s + e.amount, 0);
+  $app.innerHTML = `
+    <p class="crumb">${B.label} · ${TYPE[type]}${c ? ' · ' + c.label : ''}</p>
+    <div class="card ${plus ? 'pos' : 'neg'}">
+      <div class="amount-wrap">
+        <input id="amt" class="amount" inputmode="decimal" autocomplete="off" placeholder="0">
+        <span class="cur">din</span>
+      </div>
+      ${c && c.cash ? `<label class="toggle"><span>Gotovinski</span>
+        <span class="switch"><input type="checkbox" id="cash" ${cat === 'gotovinski' ? 'checked' : ''}><span></span></span></label>` : ''}
+      <input id="note" class="note" placeholder="Napomena (nije obavezno)" autocomplete="off" style="color:var(--text)">
+      <button class="btn ${plus ? 'plus' : 'minus'}" id="saveBtn">${plus ? '+ Dodaj prihod' : '− Dodaj rashod'}</button>
+      <div class="when">Datum i vreme se beleže automatski.</div>
+    </div>
+    <div class="card"><h2>Ukupno — ${esc(title)}</h2>
+      <div class="total ${plus ? 'pos' : 'neg'}">${money(total)}</div>
+      <div class="sub">${mine.length} ${mine.length === 1 ? 'unos' : 'unosa'}</div>
+    </div>
+    ${mine.length ? `<div class="day">Unosi</div><div class="entries">${mine.slice(0, 50).map(e => entryRow(e, false)).join('')}</div>
+      ${mine.length > 50 ? '<p class="muted" style="margin:8px 4px">Prikazano poslednjih 50 — sve je u Istoriji.</p>' : ''}` : ''}`;
+  const amt = document.getElementById('amt');
+  const saveEntry = () => {
+    const v = parseAmount(amt.value);
+    if (!(v > 0)) { amt.focus(); toast('Upišite ispravan iznos'); return; }
+    const cashEl = document.getElementById('cash');
+    const e = { id: uid(), biz, type, cat: cat || null, amount: v,
+                cash: !!(cashEl && cashEl.checked), note: document.getElementById('note').value.trim(),
+                ts: new Date().toISOString() };
+    entries.push(e); persist();
+    render();
+    toast(`Sačuvano ${plus ? '+' : '−'}${money(v)} · ${fFull(e.ts)}`);
+  };
+  document.getElementById('saveBtn').onclick = saveEntry;
+  amt.addEventListener('keydown', ev => { if (ev.key === 'Enter') saveEntry(); });
+}
+
+function viewSummary() {
+  header('Pregled', '');
+  const list = entries.filter(e => inPeriod(e, period));
+  const t = totals(list);
+  const row = (name, p, r, cls) => `<tr class="${cls || ''}"><td>${name}</td><td class="pos">${num(p)}</td><td class="neg">${num(r)}</td><td class="${signCls(p - r)}">${snum(p - r)}</td></tr>`;
+  const cashRows = Object.entries(t.cashBy).sort((a, b) => b[1] - a[1])
+    .map(([k, v]) => `<tr><td>${esc(k.replace('Igraonica · ', ''))}</td><td>${money(v)}</td></tr>`).join('');
+  const breakdown = biz => ['prihod', 'rashod'].map(type => {
+    const cats = BIZ[biz][type];
+    const items = cats ? cats.map(([id, label]) => [label, list.filter(e => e.biz === biz && e.type === type && e.cat === id).reduce((s, e) => s + e.amount, 0)])
+                       : [[TYPE[type], list.filter(e => e.biz === biz && e.type === type).reduce((s, e) => s + e.amount, 0)]];
+    return `<tr><th colspan="2" style="text-align:left;padding-top:14px">${TYPE[type]}</th></tr>` +
+      items.map(([l, v]) => `<tr><td>${l}</td><td class="${type === 'prihod' ? 'pos' : 'neg'}">${money(v)}</td></tr>`).join('');
+  }).join('');
+  $app.innerHTML = `
+    <select id="per">${periodOptions()}</select>
+    <div class="card final">
+      <h2>Konačna razlika · ${periodName(period)}</h2>
+      <div class="total ${signCls(t.diff)}">${signed(t.diff)}</div>
+      <div class="sub" style="color:rgba(255,255,255,.7)">Svi prihodi ${money(t.p)} − svi rashodi ${money(t.r)}</div>
+    </div>
+    <div class="card">
+      <h2>Prihod, rashod i razlika (din)</h2>
+      <table>
+        <tr><th></th><th>Prihod</th><th>Rashod</th><th>Razlika</th></tr>
+        ${row('Igraonica', t.igraonica.p, t.igraonica.r)}
+        ${row('Apartmani', t.apartmani.p, t.apartmani.r)}
+        ${row('Ukupno', t.p, t.r, 'sum')}
+      </table>
+    </div>
+    <div class="card cashcard">
+      <h2>Gotovinski</h2>
+      <table>
+        ${cashRows || '<tr><td colspan="2" class="muted" style="text-align:left">Nema gotovinskih unosa.</td></tr>'}
+        <tr class="sum"><td>Ukupno gotovinski</td><td>${money(t.cash)}</td></tr>
+      </table>
+    </div>
+    <div class="card">
+      <details><summary>Igraonica po stavkama</summary><table>${breakdown('igraonica')}</table></details>
+    </div>
+    <div class="card">
+      <details><summary>Apartmani po stavkama</summary><table>${breakdown('apartmani')}</table></details>
+    </div>`;
+  document.getElementById('per').onchange = ev => { period = ev.target.value; render(); };
+}
+
+let histBiz = 'all';
+function viewHistory() {
+  header('Istorija', '');
+  const list = entries.filter(e => inPeriod(e, period) && (histBiz === 'all' || e.biz === histBiz))
+                      .sort((a, b) => b.ts.localeCompare(a.ts));
+  let html = '', lastDay = '';
+  let open = false;
+  for (const e of list) {
+    const d = fDate(e.ts);
+    if (d !== lastDay) { if (open) html += '</div>'; html += `<div class="day">${d}</div><div class="entries">`; open = true; lastDay = d; }
+    html += entryRow(e, true);
+  }
+  if (open) html += '</div>';
+  const segBtn = (v, l) => `<button class="${histBiz === v ? 'on' : ''}" onclick="histBiz='${v}';render()">${l}</button>`;
+  $app.innerHTML = `
+    <select id="per">${periodOptions()}</select>
+    <div class="seg">${segBtn('all', 'Sve')}${segBtn('igraonica', 'Igraonica')}${segBtn('apartmani', 'Apartmani')}</div>
+    ${html || '<div class="empty">Nema unosa za ovaj period.</div>'}`;
+  document.getElementById('per').onchange = ev => { period = ev.target.value; render(); };
+}
+
+function viewBackup() {
+  header('Rezervna kopija', '');
+  $app.innerHTML = `
+    <div class="card">
+      <h2>Zašto</h2>
+      <p style="margin:0 0 4px">Svi podaci su sačuvani samo na ovom telefonu. Napravite kopiju povremeno i sačuvajte je (Fajlovi, iCloud, pošaljite sebi na Viber/mejl), da ništa ne izgubite ako se telefon promeni ili pokvari.</p>
+      <p class="muted" style="margin:8px 0 0">Ukupno unosa: ${entries.length}${meta.lastBackup ? ' · Poslednja kopija: ' + fFull(meta.lastBackup) : ''}</p>
+      <button class="btn plus" id="exp">Napravi kopiju</button>
+      <button class="btn ghost" id="csv">Izvezi tabelu (CSV za Excel)</button>
+    </div>
+    <div class="card">
+      <h2>Vrati iz kopije</h2>
+      <p class="muted" style="margin:0">Unosi iz fajla se dodaju postojećim; isti unosi se ne dupliraju.</p>
+      <button class="btn ghost" id="imp">Izaberi fajl kopije…</button>
+      <input type="file" id="file" accept=".json,application/json" hidden>
+    </div>`;
+  document.getElementById('exp').onclick = async () => {
+    const name = 'finansije-kopija-' + new Date().toISOString().slice(0, 10) + '.json';
+    const ok = await shareFile(name, JSON.stringify({ app: 'finansije', v: 1, exported: new Date().toISOString(), entries }, null, 1), 'application/json');
+    if (ok) { meta.lastBackup = new Date().toISOString(); saveMeta(); render(); toast('Kopija napravljena'); }
+  };
+  document.getElementById('csv').onclick = () => {
+    const q = s => '"' + String(s).replace(/"/g, '""') + '"';
+    const lines = [['Datum', 'Vreme', 'Posao', 'Vrsta', 'Stavka', 'Iznos', 'Gotovinski', 'Napomena'].join(';')];
+    [...entries].sort((a, b) => a.ts.localeCompare(b.ts)).forEach(e => {
+      const c = catInfo(e.biz, e.type, e.cat);
+      lines.push([fDate(e.ts), fTime(e.ts), BIZ[e.biz].label, TYPE[e.type], c ? c.label : '', String(e.amount).replace('.', ','), e.cash ? 'da' : 'ne', q(e.note || '')].join(';'));
+    });
+    shareFile('finansije-' + new Date().toISOString().slice(0, 10) + '.csv', '﻿' + lines.join('\r\n'), 'text/csv');
+  };
+  const file = document.getElementById('file');
+  document.getElementById('imp').onclick = () => file.click();
+  file.onchange = async () => {
+    const f = file.files[0]; if (!f) return;
+    try {
+      const data = JSON.parse(await f.text());
+      const list = Array.isArray(data) ? data : data.entries;
+      if (!Array.isArray(list)) throw 0;
+      const have = new Set(entries.map(e => e.id));
+      const add = list.filter(e => e && e.id && !have.has(e.id) && BIZ[e.biz] && TYPE[e.type] && typeof e.amount === 'number' && e.ts);
+      entries.push(...add); persist(); render();
+      toast(`Dodato ${add.length} unosa`);
+    } catch { toast('Fajl nije ispravna kopija'); }
+    file.value = '';
+  };
+}
+
+async function shareFile(name, text, type) {
+  const blob = new Blob([text], { type });
+  try {
+    const f = new File([blob], name, { type });
+    if (navigator.canShare && navigator.canShare({ files: [f] })) {
+      await navigator.share({ files: [f], title: name });
+      return true;
+    }
+  } catch (err) { if (err && err.name === 'AbortError') return false; }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  return true;
+}
+
+/* ---------- Ruter ---------- */
+function render() {
+  const parts = location.hash.replace(/^#\/?/, '').split('/').filter(Boolean);
+  const [a, b, c] = parts;
+  if (!a) viewHome();
+  else if (a === 'pregled') viewSummary();
+  else if (a === 'istorija') viewHistory();
+  else if (a === 'backup') viewBackup();
+  else if (BIZ[a] && !b) viewBiz(a);
+  else if (BIZ[a] && TYPE[b] && !c && BIZ[a][b]) viewCats(a, b);
+  else if (BIZ[a] && TYPE[b] && !c && !BIZ[a][b]) viewEntry(a, b, null);
+  else if (BIZ[a] && TYPE[b] && catInfo(a, b, c)) viewEntry(a, b, c);
+  else { go(''); return; }
+}
+let lastPath = null;
+window.addEventListener('hashchange', () => { render(); window.scrollTo(0, 0); });
+window.addEventListener('scroll', () => $hdr.classList.toggle('scrolled', window.scrollY > 4), { passive: true });
+render();
+
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+</script>
+</body>
+</html>
