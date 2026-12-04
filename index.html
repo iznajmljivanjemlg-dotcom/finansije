@@ -83,6 +83,7 @@
   .switch input:checked+span:before{transform:translateX(20px)}
   .btn{display:block;width:100%;margin-top:16px;padding:16px;border:0;border-radius:14px;font-family:inherit;font-weight:600;font-size:17px;color:#fff;cursor:pointer}
   .btn:active{opacity:.85}
+  .btn.cash{background:var(--cash)} .cashc{color:var(--cash)}
   .btn.plus{background:var(--plus)} .btn.minus{background:var(--minus)}
   .btn.ghost{background:var(--card);color:var(--text);border:1px solid var(--line)}
   .when{color:var(--muted);font-size:13px;margin-top:10px}
@@ -139,14 +140,14 @@
 
 <script>
 /* ---------- Kategorije ---------- */
-// [id, naziv, gotovinska opcija (1 = da)]
+// [id, naziv, gotovinski: 1 = moze se oznaciti, 2 = uvek gotovinski i NE oduzima se od prihoda]
 const BIZ = {
   igraonica: {
     label: 'Igraonica', cls: 'ig',
     prihod: [['rodjendani','Rođendani'],['pazar','Pazar'],['iznajmljivanje','Iznajmljivanje'],['servis','Servis']],
     rashod: [['zakup','Zakup'],['komunalije','Komunalije'],['porez','Porez'],['radnici','Radnici'],
              ['pice','Piće',1],['amortizacija','Amortizacija',1],['hemija','Hemija',1],['igrice_soni','Igrice Soni',1],
-             ['reklama','Reklama'],['gotovinski','Gotovinski',1]]
+             ['reklama','Reklama'],['gotovinski','Gotovinski',2]]
   },
   apartmani: {
     label: 'Apartmani', cls: 'ap',
@@ -161,8 +162,10 @@ function catInfo(biz, type, cat) {
   const list = BIZ[biz][type];
   if (!list || !cat) return null;
   const c = list.find(x => x[0] === cat);
-  return c ? { id: c[0], label: c[1], cash: !!c[2] } : null;
+  return c ? { id: c[0], label: c[1], cash: c[2] === 1, cashOnly: c[2] === 2 } : null;
 }
+// Stavka koja se samo sabira u gotovinski, a ne oduzima se od prihoda
+function cashOnly(e) { const c = catInfo(e.biz, e.type, e.cat); return !!(c && c.cashOnly); }
 function entryLabel(e) {
   const c = catInfo(e.biz, e.type, e.cat);
   return BIZ[e.biz].label + ' · ' + (c ? c.label : TYPE[e.type]);
@@ -235,8 +238,8 @@ function totals(list) {
   const t = { igraonica: { p: 0, r: 0 }, apartmani: { p: 0, r: 0 }, cash: 0, cashBy: {} };
   for (const e of list) {
     const b = t[e.biz]; if (!b) continue;
-    if (e.type === 'prihod') b.p += e.amount; else b.r += e.amount;
-    if (e.cash) {
+    if (e.type === 'prihod') b.p += e.amount; else if (!cashOnly(e)) b.r += e.amount;
+    if (e.cash || cashOnly(e)) {
       t.cash += e.amount;
       const k = entryLabel(e);
       t.cashBy[k] = (t.cashBy[k] || 0) + e.amount;
@@ -268,13 +271,14 @@ function signCls(n) { return n > 0 ? 'pos' : n < 0 ? 'neg' : ''; }
 
 function entryRow(e, showLabel) {
   const plus = e.type === 'prihod';
+  const only = cashOnly(e);
   return `<div class="entry">
     <div class="info">
-      <div class="t">${showLabel ? esc(entryLabel(e)) : fTime(e.ts)}${e.cash ? ' <span class="badge">gotovinski</span>' : ''}</div>
+      <div class="t">${showLabel ? esc(entryLabel(e)) : fTime(e.ts)}${e.cash && !only ? ' <span class="badge">gotovinski</span>' : ''}</div>
       <div class="d">${showLabel ? fTime(e.ts) : fDate(e.ts)}</div>
       ${e.note ? `<div class="n">${esc(e.note)}</div>` : ''}
     </div>
-    <div class="a ${plus ? 'pos' : 'neg'}">${plus ? '+' : '−'}${money(e.amount)}</div>
+    <div class="a ${only ? 'cashc' : plus ? 'pos' : 'neg'}">${only ? '' : plus ? '+' : '−'}${money(e.amount)}</div>
     <button class="del" aria-label="Obriši" onclick="delEntry('${e.id}')">×</button>
   </div>`;
 }
@@ -315,7 +319,7 @@ function viewBiz(biz) {
   const B = BIZ[biz];
   header(B.label, '');
   const p = sumWhere(e => e.biz === biz && e.type === 'prihod');
-  const r = sumWhere(e => e.biz === biz && e.type === 'rashod');
+  const r = sumWhere(e => e.biz === biz && e.type === 'rashod' && !cashOnly(e));
   $app.innerHTML = `
     <div class="tiles two">
       <a class="tile hero plus" href="#/${biz}/prihod"><small>${money(p)}</small>Prihod</a>
@@ -331,13 +335,19 @@ function viewCats(biz, type) {
   const B = BIZ[biz];
   header(TYPE[type], biz);
   const rows = B[type].map(([id, label, cash]) => {
+    if (cash === 2) {
+      const s2 = sumWhere(e => e.biz === biz && e.type === type && e.cat === id);
+      return `<a class="row" href="#/${biz}/${type}/${id}">
+      <span class="name">${label} <span class="badge">ne oduzima se</span></span>
+      <span class="sum cashc">${money(s2)}</span><span class="chev">›</span></a>`;
+    }
     const s = sumWhere(e => e.biz === biz && e.type === type && e.cat === id);
     return `<a class="row" href="#/${biz}/${type}/${id}">
       <span class="name">${label}${cash ? ' <span class="badge">gotovinski</span>' : ''}</span>
       <span class="sum">${money(s)}</span><span class="chev">›</span></a>`;
   }).join('');
   $app.innerHTML = `<p class="crumb">${B.label} · ${TYPE[type]}</p><div class="list">${rows}</div>
-    ${type === 'rashod' && biz === 'igraonica' ? '<p class="muted" style="margin:10px 4px">Kod stavki označenih sa „gotovinski” možete pri unosu izabrati da li je plaćeno gotovinski.</p>' : ''}`;
+    ${type === 'rashod' && biz === 'igraonica' ? '<p class="muted" style="margin:10px 4px">Kod stavki označenih sa „gotovinski” možete pri unosu izabrati da li je plaćeno gotovinski. Stavka „Gotovinski” se ne oduzima od prihoda — samo se sabira u gotovinski zbir.</p>' : ''}`;
 }
 
 function viewEntry(biz, type, cat) {
@@ -347,24 +357,26 @@ function viewEntry(biz, type, cat) {
   const back = B[type] ? `${biz}/${type}` : biz;
   header(title, back);
   const plus = type === 'prihod';
+  const only = !!(c && c.cashOnly);
   const mine = entries.filter(e => e.biz === biz && e.type === type && (e.cat || null) === (cat || null))
                       .sort((a, b) => b.ts.localeCompare(a.ts));
   const total = mine.reduce((s, e) => s + e.amount, 0);
   $app.innerHTML = `
     <p class="crumb">${B.label} · ${TYPE[type]}${c ? ' · ' + c.label : ''}</p>
-    <div class="card ${plus ? 'pos' : 'neg'}">
+    <div class="card ${only ? 'cashc' : plus ? 'pos' : 'neg'}">
       <div class="amount-wrap">
         <input id="amt" class="amount" inputmode="decimal" autocomplete="off" placeholder="0">
         <span class="cur">din</span>
       </div>
       ${c && c.cash ? `<label class="toggle"><span>Gotovinski</span>
-        <span class="switch"><input type="checkbox" id="cash" ${cat === 'gotovinski' ? 'checked' : ''}><span></span></span></label>` : ''}
+        <span class="switch"><input type="checkbox" id="cash"><span></span></span></label>` : ''}
+      ${only ? '<div class="toggle">Ne oduzima se od prihoda — samo se sabira u gotovinski zbir.</div>' : ''}
       <input id="note" class="note" placeholder="Napomena (nije obavezno)" autocomplete="off" style="color:var(--text)">
-      <button class="btn ${plus ? 'plus' : 'minus'}" id="saveBtn">${plus ? '+ Dodaj prihod' : '− Dodaj rashod'}</button>
+      <button class="btn ${only ? 'cash' : plus ? 'plus' : 'minus'}" id="saveBtn">${only ? 'Dodaj gotovinski' : plus ? '+ Dodaj prihod' : '− Dodaj rashod'}</button>
       <div class="when">Datum i vreme se beleže automatski.</div>
     </div>
     <div class="card"><h2>Ukupno — ${esc(title)}</h2>
-      <div class="total ${plus ? 'pos' : 'neg'}">${money(total)}</div>
+      <div class="total ${only ? 'cashc' : plus ? 'pos' : 'neg'}">${money(total)}</div>
       <div class="sub">${mine.length} ${mine.length === 1 ? 'unos' : 'unosa'}</div>
     </div>
     ${mine.length ? `<div class="day">Unosi</div><div class="entries">${mine.slice(0, 50).map(e => entryRow(e, false)).join('')}</div>
@@ -375,11 +387,11 @@ function viewEntry(biz, type, cat) {
     if (!(v > 0)) { amt.focus(); toast('Upišite ispravan iznos'); return; }
     const cashEl = document.getElementById('cash');
     const e = { id: uid(), biz, type, cat: cat || null, amount: v,
-                cash: !!(cashEl && cashEl.checked), note: document.getElementById('note').value.trim(),
+                cash: only || !!(cashEl && cashEl.checked), note: document.getElementById('note').value.trim(),
                 ts: new Date().toISOString() };
     entries.push(e); persist();
     render();
-    toast(`Sačuvano ${plus ? '+' : '−'}${money(v)} · ${fFull(e.ts)}`);
+    toast(`Sačuvano ${only ? '' : plus ? '+' : '−'}${money(v)} · ${fFull(e.ts)}`);
   };
   document.getElementById('saveBtn').onclick = saveEntry;
   amt.addEventListener('keydown', ev => { if (ev.key === 'Enter') saveEntry(); });
@@ -394,7 +406,7 @@ function viewSummary() {
     .map(([k, v]) => `<tr><td>${esc(k.replace('Igraonica · ', ''))}</td><td>${money(v)}</td></tr>`).join('');
   const breakdown = biz => ['prihod', 'rashod'].map(type => {
     const cats = BIZ[biz][type];
-    const items = cats ? cats.map(([id, label]) => [label, list.filter(e => e.biz === biz && e.type === type && e.cat === id).reduce((s, e) => s + e.amount, 0)])
+    const items = cats ? cats.filter(x => x[2] !== 2).map(([id, label]) => [label, list.filter(e => e.biz === biz && e.type === type && e.cat === id).reduce((s, e) => s + e.amount, 0)])
                        : [[TYPE[type], list.filter(e => e.biz === biz && e.type === type).reduce((s, e) => s + e.amount, 0)]];
     return `<tr><th colspan="2" style="text-align:left;padding-top:14px">${TYPE[type]}</th></tr>` +
       items.map(([l, v]) => `<tr><td>${l}</td><td class="${type === 'prihod' ? 'pos' : 'neg'}">${money(v)}</td></tr>`).join('');
@@ -478,7 +490,7 @@ function viewBackup() {
     const lines = [['Datum', 'Vreme', 'Posao', 'Vrsta', 'Stavka', 'Iznos', 'Gotovinski', 'Napomena'].join(';')];
     [...entries].sort((a, b) => a.ts.localeCompare(b.ts)).forEach(e => {
       const c = catInfo(e.biz, e.type, e.cat);
-      lines.push([fDate(e.ts), fTime(e.ts), BIZ[e.biz].label, TYPE[e.type], c ? c.label : '', String(e.amount).replace('.', ','), e.cash ? 'da' : 'ne', q(e.note || '')].join(';'));
+      lines.push([fDate(e.ts), fTime(e.ts), BIZ[e.biz].label, cashOnly(e) ? 'Gotovinski (ne oduzima se)' : TYPE[e.type], c ? c.label : '', String(e.amount).replace('.', ','), e.cash ? 'da' : 'ne', q(e.note || '')].join(';'));
     });
     shareFile('finansije-' + new Date().toISOString().slice(0, 10) + '.csv', '﻿' + lines.join('\r\n'), 'text/csv');
   };
