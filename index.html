@@ -122,6 +122,13 @@
   .seg{display:flex;background:#e7e8ec;border-radius:10px;padding:3px;margin-bottom:12px}
   .seg button{flex:1;border:0;background:none;padding:8px;border-radius:8px;font-family:inherit;font-weight:600;font-size:14px;color:var(--muted);cursor:pointer}
   .seg button.on{background:var(--card);color:var(--text);box-shadow:0 1px 3px rgba(0,0,0,.1)}
+  .range{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
+  .range label{display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;min-width:0}
+  .range input{display:block;width:100%;min-width:0;min-height:44px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--card);
+    font-family:inherit;font-size:16px;color:var(--text);-webkit-appearance:none;appearance:none;text-align:left}
+  .stats{display:grid;grid-template-columns:1fr 1fr;gap:12px 16px}
+  .stat span{display:block;font-size:12px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+  .stat b{font-size:19px;font-variant-numeric:tabular-nums}
   details summary{cursor:pointer;font-weight:600;font-size:15px;padding:4px 0;list-style:none}
   details summary::-webkit-details-marker{display:none}
   details summary:after{content:" ›";color:var(--muted)}
@@ -443,11 +450,74 @@ function viewSummary() {
   document.getElementById('per').onchange = ev => { period = ev.target.value; render(); };
 }
 
+/* Istorija: period od–do (YYYY-MM-DD, prazno = bez granice), posao i stavka */
 let histBiz = 'all';
+let histItem = '*|*|*';           // posao|vrsta|stavka, '*' = sve
+let histFrom = '', histTo = '';
+function dayKey(d) { d = new Date(d); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+function keyToDate(k) { const [y, m, d] = k.split('-'); return d + '.' + m + '.' + y + '.'; }
+function quickRanges() {
+  const n = new Date(), y = n.getFullYear(), m = n.getMonth();
+  const last = (yy, mm) => new Date(yy, mm + 1, 0);
+  return {
+    month: [dayKey(new Date(y, m, 1)), dayKey(last(y, m))],
+    prev: [dayKey(new Date(y, m - 1, 1)), dayKey(last(y, m - 1))],
+    year: [y + '-01-01', y + '-12-31'],
+    all: ['', '']
+  };
+}
+function setRange(k) { [histFrom, histTo] = quickRanges()[k]; render(); }
+function itemOptions() {
+  const bizes = histBiz === 'all' ? Object.keys(BIZ) : [histBiz];
+  const b0 = histBiz === 'all' ? '*' : histBiz;
+  let o = `<option value="*|*|*">Sve stavke</option>
+    <option value="${b0}|prihod|*">Svi prihodi</option>
+    <option value="${b0}|rashod|*">Svi rashodi</option>`;
+  for (const biz of bizes) {
+    o += `<optgroup label="${BIZ[biz].label}">`;
+    for (const type of ['prihod', 'rashod']) {
+      const cats = BIZ[biz][type];
+      if (!cats) o += `<option value="${biz}|${type}|-">${TYPE[type]}</option>`;
+      else cats.forEach(([id, label]) => o += `<option value="${biz}|${type}|${id}">${label} (${TYPE[type].toLowerCase()})</option>`);
+    }
+    o += '</optgroup>';
+  }
+  return o.replace(`value="${histItem}"`, `value="${histItem}" selected`);
+}
+function matchItem(e) {
+  const [b, t, c] = histItem.split('|');
+  return (b === '*' || e.biz === b) && (t === '*' || e.type === t) &&
+         (c === '*' || (c === '-' ? !e.cat : e.cat === c));
+}
+function setHistBiz(v) {
+  histBiz = v;
+  const [b, t, c] = histItem.split('|');
+  if (v === 'all') { if (b !== '*' && c === '*') histItem = '*|' + t + '|*'; }      // "svi prihodi" ostaje
+  else if (histItem === '*|*|*') { /* sve stavke ostaju */ }
+  else if (b === '*' && c === '*') histItem = v + '|' + t + '|*';
+  else if (b !== v) histItem = '*|*|*';
+  render();
+}
+
 function viewHistory() {
   header('Istorija', '');
-  const list = entries.filter(e => inPeriod(e, period) && (histBiz === 'all' || e.biz === histBiz))
-                      .sort((a, b) => b.ts.localeCompare(a.ts));
+  if (histFrom && histTo && histFrom > histTo) [histFrom, histTo] = [histTo, histFrom];
+  const list = entries.filter(e => {
+    const k = dayKey(e.ts);
+    return (!histFrom || k >= histFrom) && (!histTo || k <= histTo) &&
+           (histBiz === 'all' || e.biz === histBiz) && matchItem(e);
+  }).sort((a, b) => b.ts.localeCompare(a.ts));
+  const t = totals(list);
+  const q = quickRanges();
+  const qBtn = (k, l) => `<button class="${histFrom === q[k][0] && histTo === q[k][1] ? 'on' : ''}" onclick="setRange('${k}')">${l}</button>`;
+  const rangeText = !histFrom && !histTo ? 'sve vreme'
+    : (histFrom ? keyToDate(histFrom) : 'početak') + ' – ' + (histTo ? keyToDate(histTo) : 'danas');
+  const sel = document.createElement('select'); sel.innerHTML = itemOptions();
+  const ib = histItem.split('|')[0];
+  const bizName = ib !== '*' ? BIZ[ib].label : histBiz !== 'all' ? BIZ[histBiz].label : '';
+  const optText = sel.options[sel.selectedIndex].text.replace(/ \((prihod|rashod)\)$/, '');
+  const itemText = (bizName ? bizName + ' · ' : '') + optText;
+  const stat = (l, v, cls) => `<div class="stat"><span>${l}</span><b class="${cls}">${v}</b></div>`;
   let html = '', lastDay = '';
   let open = false;
   for (const e of list) {
@@ -456,12 +526,29 @@ function viewHistory() {
     html += entryRow(e, true);
   }
   if (open) html += '</div>';
-  const segBtn = (v, l) => `<button class="${histBiz === v ? 'on' : ''}" onclick="histBiz='${v}';render()">${l}</button>`;
+  const segBtn = (v, l) => `<button class="${histBiz === v ? 'on' : ''}" onclick="setHistBiz('${v}')">${l}</button>`;
   $app.innerHTML = `
-    <select id="per">${periodOptions()}</select>
+    <div class="range">
+      <label>Od<input type="date" id="hFrom" value="${histFrom}"></label>
+      <label>Do<input type="date" id="hTo" value="${histTo}"></label>
+    </div>
+    <div class="seg">${qBtn('month', 'Mesec')}${qBtn('prev', 'Prošli')}${qBtn('year', 'Godina')}${qBtn('all', 'Sve')}</div>
     <div class="seg">${segBtn('all', 'Sve')}${segBtn('igraonica', 'Igraonica')}${segBtn('apartmani', 'Apartmani')}</div>
-    ${html || '<div class="empty">Nema unosa za ovaj period.</div>'}`;
-  document.getElementById('per').onchange = ev => { period = ev.target.value; render(); };
+    <select id="hItem">${itemOptions()}</select>
+    <div class="card">
+      <h2>${esc(itemText)} · ${rangeText}</h2>
+      <div class="stats">
+        ${stat('Prihod', money(t.p), 'pos')}
+        ${stat('Rashod', money(t.r), 'neg')}
+        ${stat('Razlika', signed(t.diff), signCls(t.diff))}
+        ${stat('Gotovinski', money(t.cash), 'cashc')}
+      </div>
+      <div class="sub">${list.length} ${list.length === 1 ? 'unos' : 'unosa'}</div>
+    </div>
+    ${html || '<div class="empty">Nema unosa za izabrani period i stavku.</div>'}`;
+  document.getElementById('hFrom').onchange = ev => { histFrom = ev.target.value; render(); };
+  document.getElementById('hTo').onchange = ev => { histTo = ev.target.value; render(); };
+  document.getElementById('hItem').onchange = ev => { histItem = ev.target.value; render(); };
 }
 
 function viewBackup() {
