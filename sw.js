@@ -2,7 +2,7 @@
 // Ovaj fajl NE salje podatke nigde — samo kesira fajlove same aplikacije.
 // Uvek se odmah otvara sacuvana kopija; ako ima interneta, nova verzija se
 // tiho preuzme u pozadini i vidi se pri sledecem otvaranju.
-const CACHE = 'finansije-v4';
+const CACHE = 'finansije-v5';
 const FILES = ['./', './index.html', './manifest.webmanifest', './apple-touch-icon.png', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {

@@ -1,17 +1,17 @@
 <!DOCTYPE html>
-<html lang="sr">
+<html lang="sr-Cyrl">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="apple-mobile-web-app-title" content="Finansije">
+<meta name="apple-mobile-web-app-title" content="Финансије">
 <meta name="theme-color" content="#f4f5f7">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="icon-192.png">
-<title>Finansije</title>
+<title>Финансије</title>
 <style>
   :root{
     --bg:#f4f5f7; --card:#fff; --text:#1c1d21; --muted:#6b6f7b; --line:#e6e7eb;
@@ -124,8 +124,9 @@
   .seg button.on{background:var(--card);color:var(--text);box-shadow:0 1px 3px rgba(0,0,0,.1)}
   .range{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
   .range label{display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;min-width:0}
-  .range input{display:block;width:100%;min-width:0;min-height:44px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--card);
-    font-family:inherit;font-size:16px;color:var(--text);-webkit-appearance:none;appearance:none;text-align:left}
+  .datebox{position:relative;display:block;min-height:44px;padding:11px 12px;border-radius:12px;border:1px solid var(--line);background:var(--card);
+    font-size:16px;font-weight:500;color:var(--text);text-transform:none;letter-spacing:0;font-variant-numeric:tabular-nums}
+  .datebox input{position:absolute;inset:0;width:100%;height:100%;opacity:0;border:0;margin:0;padding:0;font-size:16px;-webkit-appearance:none;appearance:none;cursor:pointer}
   .stats{display:grid;grid-template-columns:1fr 1fr;gap:12px 16px}
   .stat span{display:block;font-size:12px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.04em}
   .stat b{font-size:19px;font-variant-numeric:tabular-nums}
@@ -146,6 +147,34 @@
 <div class="toast" id="toast"></div>
 
 <script>
+/* ---------- Cirilica ---------- */
+// Sav tekst koji aplikacija prikazuje pretvara se u cirilicu pri prikazu.
+// Napomene koje korisnik upise (data-raw) ostaju kako su upisane.
+const CYR_MAP = { a:'а',b:'б',c:'ц',č:'ч',ć:'ћ',d:'д',đ:'ђ',e:'е',f:'ф',g:'г',h:'х',i:'и',j:'ј',k:'к',l:'л',m:'м',n:'н',o:'о',p:'п',r:'р',s:'с',š:'ш',t:'т',u:'у',v:'в',z:'з',ž:'ж' };
+const CYR_DI = { lj:'љ', nj:'њ', 'dž':'џ' };
+const CYR_KEEP = /(CSV|Excel|JSON|iCloud|Viber|iPhone)/;
+function cyrWord(w) {
+  return w.replace(/dž|lj|nj|[a-zčćđšž]/gi, m => {
+    const low = m.toLowerCase();
+    const c = CYR_DI[low] || CYR_MAP[low];
+    if (!c) return m;
+    return m[0] === m[0].toUpperCase() && m[0] !== m[0].toLowerCase() ? c.toUpperCase() : c;
+  });
+}
+function cyr(str) {
+  return String(str).split(CYR_KEEP).map((part, i) => i % 2 ? part : cyrWord(part)).join('');
+}
+function cyrDom(root) {
+  const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+    acceptNode: n => n.parentElement && n.parentElement.closest('[data-raw]') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT
+  });
+  const nodes = []; while (w.nextNode()) nodes.push(w.currentNode);
+  nodes.forEach(n => { n.nodeValue = cyr(n.nodeValue); });
+  root.querySelectorAll('[placeholder]').forEach(el => { el.placeholder = cyr(el.placeholder); });
+  root.querySelectorAll('optgroup').forEach(g => { g.label = cyr(g.label); });
+  root.querySelectorAll('[aria-label]').forEach(el => el.setAttribute('aria-label', cyr(el.getAttribute('aria-label'))));
+}
+
 /* ---------- Kategorije ---------- */
 // [id, naziv, gotovinski: 1 = moze se oznaciti, 2 = uvek gotovinski i NE oduzima se od prihoda]
 const BIZ = {
@@ -271,7 +300,7 @@ function go(path) { location.hash = '#/' + path; }
 let toastT;
 function toast(msg) {
   const t = document.getElementById('toast');
-  t.textContent = msg; t.classList.add('show');
+  t.textContent = cyr(msg); t.classList.add('show');
   clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 2200);
 }
 function signCls(n) { return n > 0 ? 'pos' : n < 0 ? 'neg' : ''; }
@@ -283,7 +312,7 @@ function entryRow(e, showLabel) {
     <div class="info">
       <div class="t">${showLabel ? esc(entryLabel(e)) : fTime(e.ts)}${e.cash && !only ? ' <span class="badge">gotovinski</span>' : ''}</div>
       <div class="d">${showLabel ? fTime(e.ts) : fDate(e.ts)}</div>
-      ${e.note ? `<div class="n">${esc(e.note)}</div>` : ''}
+      ${e.note ? `<div class="n" data-raw>${esc(e.note)}</div>` : ''}
     </div>
     <div class="a ${only ? 'cashc' : plus ? 'pos' : 'neg'}">${only ? '' : plus ? '+' : '−'}${money(e.amount)}</div>
     <button class="del" aria-label="Obriši" onclick="delEntry('${e.id}')">×</button>
@@ -291,7 +320,7 @@ function entryRow(e, showLabel) {
 }
 function delEntry(id) {
   const e = entries.find(x => x.id === id); if (!e) return;
-  if (!confirm(`Obrisati unos?\n\n${entryLabel(e)}\n${money(e.amount)} — ${fFull(e.ts)}`)) return;
+  if (!confirm(cyr(`Obrisati unos?\n\n${entryLabel(e)}\n${money(e.amount)} — ${fFull(e.ts)}`))) return;
   entries = entries.filter(x => x.id !== id); persist(); render(); toast('Unos obrisan');
 }
 
@@ -529,8 +558,8 @@ function viewHistory() {
   const segBtn = (v, l) => `<button class="${histBiz === v ? 'on' : ''}" onclick="setHistBiz('${v}')">${l}</button>`;
   $app.innerHTML = `
     <div class="range">
-      <label>Od<input type="date" id="hFrom" value="${histFrom}"></label>
-      <label>Do<input type="date" id="hTo" value="${histTo}"></label>
+      <label>Od<span class="datebox"><span>${histFrom ? keyToDate(histFrom) : 'izaberi'}</span><input type="date" id="hFrom" value="${histFrom}" aria-label="Od datuma"></span></label>
+      <label>Do<span class="datebox"><span>${histTo ? keyToDate(histTo) : 'izaberi'}</span><input type="date" id="hTo" value="${histTo}" aria-label="Do datuma"></span></label>
     </div>
     <div class="seg">${qBtn('month', 'Mesec')}${qBtn('prev', 'Prošli')}${qBtn('year', 'Godina')}${qBtn('all', 'Sve')}</div>
     <div class="seg">${segBtn('all', 'Sve')}${segBtn('igraonica', 'Igraonica')}${segBtn('apartmani', 'Apartmani')}</div>
@@ -574,10 +603,10 @@ function viewBackup() {
   };
   document.getElementById('csv').onclick = () => {
     const q = s => '"' + String(s).replace(/"/g, '""') + '"';
-    const lines = [['Datum', 'Vreme', 'Posao', 'Vrsta', 'Stavka', 'Iznos', 'Gotovinski', 'Napomena'].join(';')];
+    const lines = [cyr(['Datum', 'Vreme', 'Posao', 'Vrsta', 'Stavka', 'Iznos', 'Gotovinski', 'Napomena'].join(';'))];
     [...entries].sort((a, b) => a.ts.localeCompare(b.ts)).forEach(e => {
       const c = catInfo(e.biz, e.type, e.cat);
-      lines.push([fDate(e.ts), fTime(e.ts), BIZ[e.biz].label, cashOnly(e) ? 'Gotovinski (ne oduzima se)' : TYPE[e.type], c ? c.label : '', String(e.amount).replace('.', ','), e.cash ? 'da' : 'ne', q(e.note || '')].join(';'));
+      lines.push(cyr([fDate(e.ts), fTime(e.ts), BIZ[e.biz].label, cashOnly(e) ? 'Gotovinski (ne oduzima se)' : TYPE[e.type], c ? c.label : '', String(e.amount).replace('.', ','), e.cash ? 'da' : 'ne'].join(';')) + ';' + q(e.note || ''));
     });
     shareFile('finansije-' + new Date().toISOString().slice(0, 10) + '.csv', '﻿' + lines.join('\r\n'), 'text/csv');
   };
@@ -627,6 +656,7 @@ function render() {
   else if (BIZ[a] && TYPE[b] && !c && !BIZ[a][b]) viewEntry(a, b, null);
   else if (BIZ[a] && TYPE[b] && catInfo(a, b, c)) viewEntry(a, b, c);
   else { go(''); return; }
+  cyrDom($hdr); cyrDom($app);
 }
 let lastPath = null;
 window.addEventListener('hashchange', () => { render(); window.scrollTo(0, 0); });
